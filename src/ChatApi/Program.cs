@@ -17,10 +17,18 @@ builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 builder.Services.AddWolverineHttp();
+
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
-    options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+    options.AddPolicy("MobileApp", policy =>
+        policy
+            .WithOrigins(allowedOrigins)
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials()); // required for SignalR WebSocket handshake
 });
 
 // Register CopilotClient as a hosted singleton
@@ -62,14 +70,16 @@ builder.Host.UseWolverine(opts =>
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
-app.UseCors();
+app.UseCors("MobileApp"); // must come before endpoint mapping
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
-app.UseHttpsRedirection();
+else
+{
+    app.UseHttpsRedirection();
+}
 
 // Map Wolverine HTTP endpoints
 app.MapWolverineEndpoints();

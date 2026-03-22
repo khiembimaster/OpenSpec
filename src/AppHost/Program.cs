@@ -14,6 +14,7 @@ var chatApi = builder.AddProject<Projects.ChatApi>("chatapi")
 builder.AddJavaScriptApp("mobileapp", "../MobileApp")
     .WithNpm()
     .WithReference(chatApi)
+    .WithEnvironment("EXPO_PUBLIC_CHATAPI_URL", chatApi.GetEndpoint("http"))
     .WaitFor(chatApi)
     .WithRunScript("start");
 

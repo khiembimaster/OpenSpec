@@ -205,6 +205,66 @@ Use SignalR to stream Copilot SDK responses to the mobile client in real time. T
 - Server-Sent Events (SSE): Simpler but unidirectional. Rejected because the chat pattern requires bidirectional communication.
 - WebSocket (raw): Lower-level with more boilerplate. Rejected — SignalR provides WebSocket transport with automatic fallback and .NET-native integration.
 
+### 10. Mobile Framework: Expo with Expo Router (replaces plain React Native)
+
+Use **Expo** (SDK 52+) with **Expo Router** (file-system routing) instead of bare React Native. This enables a web target for development testing in VS Code's integrated browser (`localhost:8081`) alongside iOS/Android via Expo Go — no Xcode or Android Studio required for the prototype.
+
+Expo Router provides file-based navigation with real URLs, matching the app structure to the route tree. The VS Code Simple Browser panel opens directly to `localhost:8081` for fast iteration without leaving the editor.
+
+**Known platform gap**: `expo-sqlite` does not work on web. Since offline mode is deferred for this phase, this is acceptable. If offline is added later, use `AsyncStorage` or `IndexedDB` on web and `expo-sqlite` on native.
+
+**Alternatives considered:**
+- Bare React Native (original Decision 1 choice): No web target, requires native toolchain for any device testing. Rejected for prototype — Expo provides identical runtime behaviour with significantly faster local dev loop.
+- React Navigation (imperative, no file routing): Works but no URL-based navigation on web. Rejected — Expo Router gives free deep-linking and browser-testable routes.
+
+### 11. App Navigation: Chat-Default with Inline Policy Nudge
+
+The app opens directly to the **Chat tab**. New users who have not yet uploaded a policy are not blocked — the chat engine itself detects the absence of policies and renders an inline call-to-action that navigates to the Policies tab. This keeps the crisis-entry path frictionless (user can start describing an incident immediately) while still surfacing the upload requirement.
+
+Tab structure (Expo Router `(tabs)/`):
+- `index` → **Chat** (default)
+- `policies` → Policy list + upload entry
+- `settings` → Consent status and revocation
+
+**Alternatives considered:**
+- Policies-default: Logical for first-time setup but adds a navigation step for every returning user and breaks the crisis entry pattern. Rejected.
+- Separate onboarding gate: A dedicated onboarding screen before tabs. Adds friction for every new session. Rejected — inline nudge in chat achieves the same result with less ceremony.
+
+### 12. Frontend State: React Context + useReducer Only
+
+No third-party state management or data-fetching libraries. Global state (current user ID, consent status, active SignalR connection) lives in a single `AppContext` with `useReducer`. Server data is fetched inline with `fetch` at component level with local `useState` for loading/error states. This is sufficient for a prototype with four screens and one API.
+
+**Alternatives considered:**
+- Zustand + TanStack Query: Appropriate for production — typed selectors, background refetch, cache invalidation. Rejected for prototype — adds dependencies and indirection for no complexity reduction at this scale.
+- Redux Toolkit: Heavy. Rejected for prototype scope.
+
+### 13. Service Discovery: Aspire Injects ChatApi URL via EXPO_PUBLIC_CHATAPI_URL
+
+The Aspire AppHost bridges .NET service discovery to Expo's environment variable system using `.WithEnvironment("EXPO_PUBLIC_CHATAPI_URL", chatApi.GetEndpoint("http"))`. Aspire resolves the dynamic port assigned to ChatApi at startup and injects it as a process environment variable before spawning the npm process. Expo's Metro bundler reads all `EXPO_PUBLIC_*` variables from the process environment at bundle time and embeds them in the client bundle.
+
+```csharp
+// AppHost/Program.cs
+builder.AddJavaScriptApp("mobileapp", "../MobileApp")
+    .WithNpm()
+    .WithReference(chatApi)
+    .WithEnvironment("EXPO_PUBLIC_CHATAPI_URL", chatApi.GetEndpoint("http"))
+    .WaitFor(chatApi)
+    .WithRunScript("start");
+```
+
+```typescript
+// MobileApp/constants/api.ts
+export const API_BASE_URL = process.env.EXPO_PUBLIC_CHATAPI_URL ?? 'http://localhost:5000';
+export const HUB_URL = `${API_BASE_URL}/hubs/chat`;
+```
+
+No hardcoded ports anywhere in the mobile app. The ChatApi must configure CORS to allow the Expo web origin (`http://localhost:8081`) with `AllowCredentials()` for SignalR WebSocket handshake.
+
+**Alternatives considered:**
+- Hardcoded `localhost` port in a config file: Breaks when Aspire assigns a different port. Rejected.
+- Reading `services__chatapi__http__0` directly: Aspire's standard .NET service discovery format. Not compatible with Expo's `EXPO_PUBLIC_*` convention. Rejected.
+- `.env.local` file with manual port entry: Requires developer to look up and copy the port after each Aspire restart. Rejected for developer experience.
+
 ## Risks / Trade-offs
 
 - **[Copilot SDK is Technical Preview]** → Accept for prototype. Mitigate by building all tools on Microsoft.Extensions.AI (AIFunctionFactory) which is stable and works with both Copilot SDK and Semantic Kernel. If Copilot SDK has breaking changes or doesn't reach GA, swap to Semantic Kernel with minimal tool code changes.
@@ -242,6 +302,32 @@ This is a greenfield project — no migration from existing systems is required.
 - Backend: Container image rollback via Aspire deployment
 - Mobile: Staged rollout with ability to halt distribution
 - Data: Event log allows replaying state if needed
+
+### 14. CORS: Named Policy with Explicit Origins and Credentials (Dev Only)
+
+The ChatApi uses a named CORS policy `"MobileApp"` with explicit localhost origins (Expo web ports) and `AllowCredentials()`. This is required for SignalR's WebSocket handshake — browsers reject `AllowAnyOrigin()` combined with credentials, so a wildcard origin policy silently breaks the SignalR connection.
+
+Allowed origins are read from `appsettings.Development.json` under `Cors:AllowedOrigins` — not hardcoded in `Program.cs`. `UseHttpsRedirection` is disabled in development to avoid redirect interference with WebSocket upgrade before CORS headers are applied.
+
+```json
+// appsettings.Development.json
+{
+  "Cors": {
+    "AllowedOrigins": [
+      "http://localhost:8081",
+      "http://localhost:8082",
+      "http://localhost:19006"
+    ]
+  }
+}
+```
+
+Middleware order: `UseCors` must be called before `MapHub` and `MapWolverineEndpoints` for CORS headers to be set correctly on all requests including the SignalR negotiate preflight.
+
+**Alternatives considered:**
+- `AllowAnyOrigin()`: Browser spec forbids combining with `AllowCredentials()`. Rejected — silently breaks SignalR on web.
+- Hardcoded origins in `Program.cs`: Inflexible across environments. Rejected in favour of configuration.
+- Keeping `UseHttpsRedirection` in dev: Redirects can occur before CORS middleware processes the WebSocket upgrade, causing connection failures. Disabled in dev.
 
 ## Resolved Questions
 

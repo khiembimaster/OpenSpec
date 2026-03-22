@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "AI Insurance Chatbot",
+    "slug": "ai-insurance-chatbot",
+    "version": "1.0.0",
+    "scheme": "ai-insurance-chatbot",
+    "platforms": ["ios", "android", "web"],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-router"]
+  }
+}
