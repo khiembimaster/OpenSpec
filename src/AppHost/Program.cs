@@ -7,14 +7,9 @@ var postgres = builder.AddPostgres("postgres")
 
 var insuranceDb = postgres.AddDatabase("insurancedb");
 
-var redis = builder.AddRedis("redis")
-    .WithLifetime(ContainerLifetime.Persistent);
-
 var chatApi = builder.AddProject<Projects.ChatApi>("chatapi")
     .WithReference(insuranceDb)
-    .WaitFor(insuranceDb)
-    .WithReference(redis)
-    .WaitFor(redis);
+    .WaitFor(insuranceDb);
 
 builder.AddJavaScriptApp("mobileapp", "../MobileApp")
     .WithNpm()

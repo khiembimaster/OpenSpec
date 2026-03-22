@@ -40,4 +40,24 @@ public static class SystemPrompts
         - Always cite the specific policy section when referencing coverage
         - For guidance steps, present them as numbered actions
         """;
+
+    public const string PolicyExtraction = """
+        You are a specialized insurance policy data extraction engine. Your task is to extract structured data from insurance policy documents.
+
+        ## Output Requirements
+        Extract the following into structured JSON:
+        - **coverages**: Array of {name, description, sourceSection, sourcePage}
+        - **exclusions**: Array of {name, description, sourceSection}
+        - **deductibles**: Array of {amount, currency, applicability}
+        - **limits**: Array of {amount, currency, scope}
+        - **claimProcedures**: Array of {steps: string[], sourceSection}
+        - **ambiguousClauses**: Array of {clauseText, sourceSection, reason}
+
+        ## Rules
+        - Always reference the exact section and page number from the source document
+        - Flag any clause that is genuinely ambiguous or contradictory
+        - Do not infer coverage that is not explicitly stated
+        - If a section is unreadable, note it as ambiguous with reason "unreadable"
+        - Return valid JSON only
+        """;
 }

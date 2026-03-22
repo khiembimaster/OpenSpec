@@ -4,6 +4,10 @@ using ServiceDefaults;
 using Wolverine;
 using Wolverine.Http;
 using Wolverine.Marten;
+using ChatApi.Consent;
+using ChatApi.Conversations;
+using ChatApi.Policy;
+using ChatApi.RiskEvents;
 using ChatApi.Copilot;
 using ChatApi.Hubs;
 
@@ -12,6 +16,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
+builder.Services.AddWolverineHttp();
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+});
 
 // Register CopilotClient as a hosted singleton
 builder.Services.AddSingleton<CopilotClientService>();
@@ -29,6 +39,13 @@ builder.Services.AddMarten(opts =>
 
     // Use identity map for aggregates (performance optimization)
     opts.Projections.UseIdentityMapForAggregates = true;
+
+    // Inline snapshot projections so aggregates are stored as documents for queries
+    opts.Projections.Snapshot<ConsentRecord>(SnapshotLifecycle.Inline);
+    opts.Projections.Snapshot<PolicyDocument>(SnapshotLifecycle.Inline);
+    opts.Projections.Snapshot<PolicyKnowledge>(SnapshotLifecycle.Inline);
+    opts.Projections.Snapshot<RiskEvent>(SnapshotLifecycle.Inline);
+    opts.Projections.Snapshot<Conversation>(SnapshotLifecycle.Inline);
 })
 .UseLightweightSessions()
 .IntegrateWithWolverine(opts =>
@@ -45,6 +62,7 @@ builder.Host.UseWolverine(opts =>
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
+app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {
