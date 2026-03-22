@@ -1,0 +1,481 @@
+name: eventstorming
+version: 2
+description: >
+  EventStorming-driven workflow with AI-facilitated domain discovery.
+  A facilitator orchestrates domain expert sub-agents in a simulated
+  EventStorming workshop, then synthesizes the output.
+  Flow: proposal → eventstorming → specs → design → review → tasks.
+
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining the change
+    template: proposal.md
+    instruction: >
+      Create the proposal document that establishes WHY this change is needed.
+
+
+      Sections:
+
+      - **Why**: 1-2 sentences on the problem or opportunity. What problem does
+      this solve? Why now?
+
+      - **What Changes**: Bullet list of changes. Be specific about new
+      capabilities, modifications, or removals. Mark breaking changes with
+      **BREAKING**.
+
+      - **Domain Scope**: Identify the domain areas this change touches.
+        - **Bounded Contexts**: Which business contexts are affected?
+        - **Key Actors**: Who or what triggers the behavior (users, systems, schedulers)?
+        - **External Systems**: Third-party integrations involved.
+
+      - **Expert Panel**: Define the AI domain experts who will participate in
+      the EventStorming session. Each expert has a role, domain focus, and
+      perspective bias. Minimum 3 experts, recommended 4-6.
+        Format:
+        ```
+        ### Expert: <Name> — <Role Title>
+        - **Domain**: <area of expertise>
+        - **Perspective**: <what they care about / likely to push for>
+        - **Blind spots**: <what they might miss>
+        ```
+        Example experts for an insurance chatbot:
+        - Claims Adjuster (knows claim lifecycle, edge cases)
+        - Underwriter (knows policy rules, risk assessment)
+        - Customer Service Lead (knows user pain points, conversation flows)
+        - Compliance Officer (knows regulations, audit requirements)
+        - IT Architect (knows system constraints, integration limits)
+
+        The expert panel directly determines the quality of the EventStorming
+        session. Choose experts with OVERLAPPING but DIFFERENT perspectives —
+        this creates productive disagreements that reveal domain complexity.
+
+      - **Impact**: Affected code, APIs, dependencies, or systems.
+
+
+      Keep it concise (1-2 pages). Focus on the "why" not the "how" —
+
+      implementation details belong in design.md.
+
+      The domain scope and expert panel feed directly into the EventStorming
+      session.
+    requires: []
+
+  - id: eventstorming
+    generates: eventstorming.md
+    description: >
+      AI-facilitated EventStorming session — a facilitator orchestrates domain
+      expert sub-agents in a real parallel workshop to discover events, commands,
+      aggregates, policies, and bounded contexts.
+    template: eventstorming.md
+    instruction: >
+      Run a **facilitated EventStorming session** using the `runSubagent` tool
+      to spawn each domain expert as a separate, independent agent instance.
+
+
+      ## CRITICAL: Sub-Agent Dispatch Rules
+
+      - You MUST use the `runSubagent` tool for every expert contribution.
+      - DO NOT simulate or write expert outputs inline. Every expert voice in
+        the transcript MUST come from an actual `runSubagent` call.
+      - Phase 1 experts MUST be dispatched in PARALLEL (all at once, before
+        reading any results). This produces genuinely independent outputs.
+      - Subsequent phases dispatch experts sequentially so each can review
+        the compiled output of the previous phase.
+      - You are the **Facilitator**. You do NOT contribute domain knowledge.
+        Your only job is to write the prompts, dispatch agents, collect
+        results, and synthesize.
+
+
+      ## Session Protocol
+
+
+      ### Phase 1: Chaotic Exploration (Parallel Dispatch)
+
+      Dispatch ALL experts simultaneously using `runSubagent` in parallel.
+      Use this prompt for each expert (fill in their details from proposal.md):
+
+      ```
+      You are [Expert Name], [Role Title].
+      Domain: [domain]. Perspective: [perspective]. Blind spots: [blind spots].
+
+      We are running an EventStorming session for: [one-paragraph proposal summary].
+
+      TASK: List every DOMAIN EVENT (past tense, things that have happened)
+      you know about in your domain area. Do NOT hold back. Think about:
+      - Happy paths
+      - Error/exception paths
+      - Edge cases specific to your expertise
+      - Regulatory or compliance events
+      - Events that OTHER domain experts might not think of
+
+      Format each event as:
+      🟧 <EventName> — <one-line description of what happened>
+
+      After listing events, note 1-2 things that SURPRISED you about this
+      domain that others might not know.
+      ```
+
+      Wait for ALL parallel sub-agents to return. Collect every event list.
+
+
+      ### Phase 2: Timeline Ordering (Sequential Per Expert)
+
+      Compile all Phase 1 events into a single deduplicated list.
+      Then dispatch each expert sequentially with:
+
+      ```
+      You are [Expert Name], [Role Title].
+
+      Here is the combined event list from ALL experts in our EventStorming
+      session:
+      [full merged event list]
+
+      TASK:
+      1. Flag DUPLICATE events (same event named differently by different experts)
+      2. Flag MISSING events — gaps in the timeline you'd expect to see
+      3. Propose chronological ordering for events in YOUR domain area
+      4. Identify events that clearly CROSS into other experts' domains
+      ```
+
+      Merge all feedback. You (facilitator) resolve naming conflicts.
+
+
+      ### Phase 3: Commands & Actors (Sequential Per Expert)
+
+      Share the ordered timeline. Dispatch each expert:
+
+      ```
+      You are [Expert Name], [Role Title].
+
+      Here is the ordered event timeline from our EventStorming session:
+      [ordered timeline]
+
+      TASK — for events in YOUR domain area:
+      1. What COMMAND triggers each event? (🟦 imperative verb phrase)
+      2. WHO or WHAT issues each command? (🟨 actor: person, system, scheduler)
+      3. What POLICIES fire automatically? (🟪 WHEN [event] THEN [command])
+      4. Where could things go WRONG? Mark each risk as: 🟥 Hotspot: [description]
+      ```
+
+
+      ### Phase 4: Aggregate Debate (Sequential — disagreement is the goal)
+
+      Draft a candidate aggregate list yourself based on Phase 1-3 output.
+      Then dispatch each expert to challenge it:
+
+      ```
+      You are [Expert Name], [Role Title].
+
+      The facilitator has proposed these aggregate boundaries:
+      [your draft aggregate list with their commands, events, and invariants]
+
+      TASK — challenge these boundaries from your domain perspective:
+      1. Which aggregates should be SPLIT? Explain why from your domain view.
+      2. Which should be MERGED? Explain why.
+      3. What INVARIANTS (business rules that must never be violated) does
+         each aggregate enforce in YOUR domain?
+      4. Where do you DISAGREE with another expert's likely position?
+         Be direct: "The [X] aggregate should NOT contain [Y] because..."
+
+      Do not try to reach consensus — state your strongest position.
+      ```
+
+      Record all disagreements verbatim in the transcript.
+      Facilitator resolves each by choosing a position and explaining why,
+      or marking it as 🟥 hotspot if human input is required.
+
+
+      ### Phase 5: Bounded Contexts & Context Map (Sequential Per Expert)
+
+      Share the resolved aggregate list. Dispatch each expert:
+
+      ```
+      You are [Expert Name], [Role Title].
+
+      Here are the proposed bounded contexts and their aggregates:
+      [context list]
+
+      TASK:
+      1. Does this grouping match how YOUR domain actually works in practice?
+      2. What events or data must flow BETWEEN contexts that you depend on?
+      3. Where would a misunderstanding between two contexts cause real bugs
+         or compliance failures in your area?
+      ```
+
+
+      ### Phase 6: Facilitator Synthesis
+
+      Compile all sub-agent outputs into eventstorming.md using the template.
+
+      - **Session Transcript Summary**: Quote key sub-agent outputs verbatim
+        where they reveal important domain knowledge or disagreement. Note
+        which phase produced each insight.
+
+      - **Expert Attribution**: Every aggregate and key event must be tagged
+        with which sub-agent championed it. This preserves the reasoning chain.
+
+      - All standard EventStorming outputs: timeline, aggregates, bounded
+        contexts, Mermaid diagrams, hotspots, capability mapping.
+
+
+      ## Visualization
+
+      Include Mermaid code blocks with EventStorming color conventions:
+
+      - **Event Flow**: `flowchart LR` with subgraphs per bounded context
+
+      - **Context Map**: `flowchart TD` showing upstream/downstream
+
+      Color mapping:
+      ```
+      style EventNode fill:#FF8C00,color:#fff     %% orange = domain event
+      style CommandNode fill:#4A90D9,color:#fff    %% blue = command
+      style PolicyNode fill:#9B59B6,color:#fff     %% lilac = policy
+      style ReadModel fill:#27AE60,color:#fff      %% green = read model
+      style ExternalSys fill:#E91E63,color:#fff    %% pink = external system
+      style Actor fill:#F1C40F,color:#000          %% yellow = actor
+      ```
+
+
+      ## Quality Signals
+
+      A good session produces:
+      - At least 2-3 🟥 hotspots (no hotspots = experts aren't challenging
+        each other enough)
+      - At least one aggregate boundary that was DEBATED
+      - Events that surprised at least one expert
+      - Clear capability mapping to specs
+
+      A bad session produces:
+      - Perfectly clean model with no disagreements (too shallow)
+      - Events only from one domain perspective
+      - No cross-context interactions discovered
+    requires:
+      - proposal
+
+  - id: specs
+    generates: specs/**/*.md
+    description: Detailed specifications derived from EventStorming discoveries
+    template: specs/spec.md
+    instruction: >
+      Create specification files that define WHAT the system should do.
+
+      Use the EventStorming output as your primary input:
+
+      - Each bounded context or aggregate from the Capability Mapping
+      section becomes a spec file: `specs/<kebab-case-name>/spec.md`
+
+      - Domain events → scenarios (WHEN/THEN)
+
+      - Aggregate invariants → requirements with SHALL/MUST
+
+      - Policies → requirements describing automated behavior
+
+      - Hotspots → requirements that resolve open questions
+
+
+      Delta operations (use ## headers):
+
+      - **ADDED Requirements**: New capabilities
+
+      - **MODIFIED Requirements**: Changed behavior — MUST include full updated
+      content
+
+      - **REMOVED Requirements**: Deprecated features — MUST include **Reason**
+      and **Migration**
+
+      - **RENAMED Requirements**: Name changes only — use FROM:/TO: format
+
+
+      Format requirements:
+
+      - Each requirement: `### Requirement: <name>` followed by description
+
+      - Use SHALL/MUST for normative requirements (avoid should/may)
+
+      - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
+
+      - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3
+      hashtags or bullets will fail silently.
+
+      - Every requirement MUST have at least one scenario.
+
+
+      MODIFIED requirements workflow:
+
+      1. Locate the existing requirement in openspec/specs/<capability>/spec.md
+
+      2. Copy the ENTIRE requirement block
+
+      3. Paste under `## MODIFIED Requirements` and edit to reflect new behavior
+
+      4. Ensure header text matches exactly (whitespace-insensitive)
+
+
+      Specs should be testable — each scenario is a potential test case.
+
+      Reference the EventStorming aggregates and events for traceability.
+    requires:
+      - eventstorming
+
+  - id: design
+    generates: design.md
+    description: Technical design document with implementation details
+    template: design.md
+    instruction: >
+      Create the design document that explains HOW to implement the change.
+
+
+      Use the EventStorming output to inform architecture:
+
+      - Bounded contexts → service/module boundaries
+
+      - Aggregates → domain model classes / consistency boundaries
+
+      - Domain events → event bus / message contracts
+
+      - Policies → event handlers / sagas / process managers
+
+      - External systems → integration adapters / anti-corruption layers
+
+      - Context map → inter-service communication patterns
+
+
+      Sections:
+
+      - **Context**: Background, current state, constraints, stakeholders
+
+      - **Goals / Non-Goals**: What this design achieves and explicitly excludes
+
+      - **Domain Model**: Key aggregates, entities, value objects
+      (derived from EventStorming)
+
+      - **Decisions**: Key technical choices with rationale (why X over Y?).
+      Include alternatives considered for each decision.
+
+      - **Risks / Trade-offs**: Known limitations, things that could go wrong.
+      Format: [Risk] → Mitigation
+
+      - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
+
+      - **Open Questions**: Outstanding decisions or unknowns to resolve
+
+
+      Focus on architecture and approach, not line-by-line implementation.
+
+      Reference the proposal for motivation, EventStorming for domain model,
+      and specs for requirements.
+    requires:
+      - specs
+
+  - id: review
+    generates: review.md
+    description: Pre-implementation review checklist
+    template: review.md
+    instruction: >
+      Create a review checklist validating the EventStorming → specs → design
+      pipeline.
+
+
+      Sections:
+
+      - **Domain Model Review**: Are all aggregates well-bounded? Are
+      invariants clear? Any missing events or commands?
+
+      - **Spec Coverage**: Does every aggregate/policy from EventStorming have
+      corresponding spec requirements? Any gaps?
+
+      - **Design Alignment**: Does the design respect bounded context
+      boundaries? Are event contracts well-defined?
+
+      - **Security**: Authentication, authorization, data protection
+
+      - **Performance**: Scalability, latency, resource constraints
+
+      - **Testing**: Are EventStorming scenarios testable? Integration test
+      strategy for event flows.
+
+      - **Hotspot Resolution**: Are all hotspots from EventStorming resolved?
+
+
+      Format each item as a checkbox: `- [ ] Item description`
+    requires:
+      - design
+
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist with trackable tasks
+    template: tasks.md
+    instruction: >
+      Create the task list that breaks down the implementation work.
+
+
+      **IMPORTANT: Follow the template below exactly.** The apply phase parses
+
+      checkbox format to track progress. Tasks not using `- [ ]` won't be
+      tracked.
+
+
+      Use the EventStorming bounded contexts as natural task groupings:
+
+      - Group by bounded context or aggregate
+
+      - Within each group, order by: model → events → commands → policies →
+      read models
+
+      - Include integration tasks for external systems
+
+
+      Guidelines:
+
+      - Group related tasks under ## numbered headings
+
+      - Each task MUST be a checkbox: `- [ ] X.Y Task description`
+
+      - Tasks should be small enough to complete in one session
+
+      - Order tasks by dependency (what must be done first?)
+
+
+      Example:
+
+      ```
+
+      ## 1. Order Context — Order Aggregate
+
+
+      - [ ] 1.1 Create Order aggregate with PlaceOrder command
+
+      - [ ] 1.2 Implement OrderPlaced domain event
+
+      - [ ] 1.3 Add order validation invariants
+
+
+      ## 2. Order Context — Payment Policy
+
+
+      - [ ] 2.1 Implement PaymentReceived event handler
+
+      - [ ] 2.2 Create ShipOrder saga
+
+      ```
+
+
+      Reference specs for what needs to be built, design for how to build it,
+
+      and EventStorming for the domain model context.
+
+      Each task should be verifiable — you know when it's done.
+    requires:
+      - specs
+      - design
+      - review
+
+apply:
+  requires:
+    - tasks
+  tracks: tasks.md
+  instruction: |
+    Read context files, work through pending tasks, mark complete as you go.
+    Pause if you hit blockers or need clarification.
