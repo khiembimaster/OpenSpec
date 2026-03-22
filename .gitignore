@@ -138,8 +138,9 @@ appsettings.*.json
 
 # Aspire
 .dcproj.user
+aspire.config.json
 
-# Node (MobileApp)
+# Node
 node_modules/
 npm-debug.log*
 yarn-debug.log*
