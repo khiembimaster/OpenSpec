@@ -1,13 +1,13 @@
 ## 1. Project Setup & A-Frame Infrastructure
 
-- [ ] 1.1 Create .NET Aspire solution: AppHost, ChatApi (ASP.NET Minimal API + Wolverine HTTP), ServiceDefaults
-- [ ] 1.2 Configure Aspire AppHost: PostgreSQL with pgvector extension, Redis cache, ChatApi project reference
-- [ ] 1.3 Add Wolverine, WolverineFx.Http, Marten, Wolverine.Marten, GitHub.Copilot.SDK, and Microsoft.Extensions.AI packages to ChatApi
-- [ ] 1.4 Configure Marten: connection string from Aspire, `insurance` schema, async projections with async daemon enabled
-- [ ] 1.5 Configure Wolverine: `UseWolverine` with `AutoApplyTransactions()`, `AddWolverineHttp()`, `IntegrateWithWolverine()`, `EventForwardingToWolverine()`
-- [ ] 1.6 Map Wolverine endpoints: `app.MapWolverineEndpoints()`
-- [ ] 1.7 Initialize React Native mobile project with navigation and chat UI scaffold
-- [ ] 1.8 Set up SignalR hub in ChatApi for streaming chat responses to mobile
+- [x] 1.1 Create .NET Aspire solution: AppHost, ChatApi (ASP.NET Minimal API + Wolverine HTTP), ServiceDefaults
+- [x] 1.2 Configure Aspire AppHost: PostgreSQL with pgvector extension, Redis cache, ChatApi project reference
+- [x] 1.3 Add Wolverine, WolverineFx.Http, Marten, Wolverine.Marten, GitHub.Copilot.SDK, and Microsoft.Extensions.AI packages to ChatApi
+- [x] 1.4 Configure Marten: connection string from Aspire, `insurance` schema, async projections with async daemon enabled
+- [x] 1.5 Configure Wolverine: `UseWolverine` with `AutoApplyTransactions()`, `AddWolverineHttp()`, `IntegrateWithWolverine()`, `EventForwardingToWolverine()`
+- [x] 1.6 Map Wolverine endpoints: `app.MapWolverineEndpoints()`
+- [x] 1.7 Initialize React Native mobile project with navigation and chat UI scaffold
+- [x] 1.8 Set up SignalR hub in ChatApi for streaming chat responses to mobile
 
 ## 2. Copilot SDK Session Layer
 
