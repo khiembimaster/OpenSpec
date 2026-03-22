@@ -1,10 +1,22 @@
 name: eventstorming
-version: 2
+version: 3
 description: >
-  EventStorming-driven workflow with AI-facilitated domain discovery.
-  A facilitator orchestrates domain expert sub-agents in a simulated
-  EventStorming workshop, then synthesizes the output.
-  Flow: proposal → eventstorming → specs → design → review → tasks.
+  EventStorming-driven workflow with AI-facilitated domain discovery across
+  three formal EventStorming phases, each followed by a human review gate.
+
+  Phase 1 — Big Picture: Discover all domain events (chaotic exploration +
+  timeline ordering). Human reviews before proceeding.
+
+  Phase 2 — Process Modeling: Enrich with commands, actors, and policies.
+  Every event gets a producing command. Human reviews before proceeding.
+
+  Phase 3 — Design Level: Establish aggregate boundaries, bounded contexts,
+  and context map. Human reviews before specs are written.
+
+  Flow: proposal → eventstorming-big-picture → review-big-picture →
+        eventstorming-process → review-process →
+        eventstorming-design-level → review-design-level →
+        specs → design → review → tasks.
 
 artifacts:
   - id: proposal
@@ -61,39 +73,35 @@ artifacts:
       session.
     requires: []
 
-  - id: eventstorming
-    generates: eventstorming.md
+  - id: eventstorming-big-picture
+    generates: eventstorming-big-picture.md
     description: >
-      AI-facilitated EventStorming session — a facilitator orchestrates domain
-      expert sub-agents in a real parallel workshop to discover events, commands,
-      aggregates, policies, and bounded contexts.
-    template: eventstorming.md
+      Phase 1 of 3: Big Picture EventStorming — discover all domain events
+      through chaotic exploration (parallel expert dispatch) followed by
+      timeline ordering (sequential expert review). Produces a deduplicated,
+      chronological event list with hotspots for human review.
+    template: eventstorming-big-picture.md
     instruction: >
-      Run a **facilitated EventStorming session** using the `runSubagent` tool
-      to spawn each domain expert as a separate, independent agent instance.
+      Run **Phase 1: Big Picture EventStorming** using the `runSubagent` tool.
+
+      This phase has two sub-rounds. DO NOT proceed to Process Modeling until
+      the human reviewer approves the Phase Review Checklist.
 
 
       ## CRITICAL: Sub-Agent Dispatch Rules
 
       - You MUST use the `runSubagent` tool for every expert contribution.
-      - DO NOT simulate or write expert outputs inline. Every expert voice in
-        the transcript MUST come from an actual `runSubagent` call.
-      - Phase 1 experts MUST be dispatched in PARALLEL (all at once, before
-        reading any results). This produces genuinely independent outputs.
-      - Subsequent phases dispatch experts sequentially so each can review
-        the compiled output of the previous phase.
+      - DO NOT simulate or write expert outputs inline.
+      - Chaotic Exploration experts MUST be dispatched in PARALLEL (all at once).
+      - Timeline Ordering dispatches each expert SEQUENTIALLY after the full
+        merged list is compiled.
       - You are the **Facilitator**. You do NOT contribute domain knowledge.
-        Your only job is to write the prompts, dispatch agents, collect
-        results, and synthesize.
 
 
-      ## Session Protocol
-
-
-      ### Phase 1: Chaotic Exploration (Parallel Dispatch)
+      ## Round 1: Chaotic Exploration (Parallel Dispatch)
 
       Dispatch ALL experts simultaneously using `runSubagent` in parallel.
-      Use this prompt for each expert (fill in their details from proposal.md):
+      Use this prompt for each expert (fill from proposal.md):
 
       ```
       You are [Expert Name], [Role Title].
@@ -116,13 +124,13 @@ artifacts:
       domain that others might not know.
       ```
 
-      Wait for ALL parallel sub-agents to return. Collect every event list.
+      Wait for ALL parallel sub-agents to return. Compile the full event list.
 
 
-      ### Phase 2: Timeline Ordering (Sequential Per Expert)
+      ## Round 2: Timeline Ordering (Sequential Per Expert)
 
-      Compile all Phase 1 events into a single deduplicated list.
-      Then dispatch each expert sequentially with:
+      Compile all Round 1 events into a single deduplicated list.
+      Then dispatch each expert SEQUENTIALLY with:
 
       ```
       You are [Expert Name], [Role Title].
@@ -138,121 +146,326 @@ artifacts:
       4. Identify events that clearly CROSS into other experts' domains
       ```
 
-      Merge all feedback. You (facilitator) resolve naming conflicts.
+      Merge all feedback. Resolve naming conflicts. Build the ordered timeline.
 
 
-      ### Phase 3: Commands & Actors (Sequential Per Expert)
+      ## Facilitator Synthesis
 
-      Share the ordered timeline. Dispatch each expert:
+      Compile outputs into eventstorming-big-picture.md using the template.
+      Populate EVERY section: participants, transcript summary (round 1 and 2),
+      domain events (grouped by area), event timeline (flows), hotspots.
+
+      Fill in the Phase Review Checklist at the bottom. Mark items that need
+      human input as: `- [ ] ⚠️ NEEDS REVIEW: [description]`
+
+
+      ## Quality Signals for Big Picture
+
+      - Every domain area from the proposal has events
+      - At least one "surprise" per expert (they found something unexpected)
+      - At least 2-3 🟥 hotspots (no hotspots = session was too shallow)
+      - Timeline has both happy paths AND failure/edge-case paths
+    requires:
+      - proposal
+
+  - id: review-big-picture
+    generates: review-big-picture.md
+    description: >
+      Human review gate after Big Picture EventStorming. Reviewer validates
+      domain event coverage and timeline before Process Modeling begins.
+    template: review.md
+    instruction: >
+      Create a focused review checklist for the Big Picture EventStorming phase.
+
+      The human reviewer MUST approve this before Process Modeling starts.
+
+
+      Sections:
+
+
+      - **Event Coverage**: Is every domain area from the proposal represented?
+      Are both happy paths and failure paths included?
+
+      - **Timeline Coherence**: Does the event ordering make sense?
+      Are there obvious gaps in the chronology?
+
+      - **Domain Language**: Are events named in past-tense domain language?
+      Would a domain expert recognize these names?
+
+      - **Hotspot Review**: Are hotspots well-described? Do any require
+      immediate human expert input before proceeding?
+
+      - **Expert Coverage**: Did each expert contribute meaningfully distinct
+      events? Were cross-domain events captured?
+
+      - **Missing Areas**: Are any domain areas from the proposal NOT covered?
+
+
+      Format each item as a checkbox: `- [ ] Item description`
+
+      For items needing clarification, add: `> Question: ...`
+    requires:
+      - eventstorming-big-picture
+
+  - id: eventstorming-process
+    generates: eventstorming-process.md
+    description: >
+      Phase 2 of 3: Process Modeling EventStorming — enrich the Big Picture
+      timeline with commands (what triggers each event), actors (who issues
+      commands), and policies (automatic reactions). Every event MUST have a
+      producing command. Produces command/actor/policy registries for human review.
+    template: eventstorming-process.md
+    instruction: >
+      Run **Phase 2: Process Modeling EventStorming** using the `runSubagent`
+      tool. This phase enriches the Big Picture event timeline.
+
+      Read eventstorming-big-picture.md in full before starting.
+
+
+      ## CRITICAL: Commands are the Primary Output
+
+      Process Modeling answers: "What COMMAND causes each event to happen?"
+      Every 🟧 domain event from Big Picture MUST be traced to a 🟦 command.
+      If you cannot identify a command for an event, flag it as a 🟥 hotspot.
+
+
+      ## Sub-Agent Protocol
+
+      Dispatch each expert SEQUENTIALLY. Each expert sees the prior expert's
+      output so they can build on it and challenge it.
+
+      Use this prompt for each expert (fill from proposal.md and big picture):
 
       ```
       You are [Expert Name], [Role Title].
 
-      Here is the ordered event timeline from our EventStorming session:
-      [ordered timeline]
+      We have completed Big Picture EventStorming. Here is the ordered event
+      timeline:
+      [full ordered timeline from eventstorming-big-picture.md]
 
       TASK — for events in YOUR domain area:
-      1. What COMMAND triggers each event? (🟦 imperative verb phrase)
-      2. WHO or WHAT issues each command? (🟨 actor: person, system, scheduler)
-      3. What POLICIES fire automatically? (🟪 WHEN [event] THEN [command])
-      4. Where could things go WRONG? Mark each risk as: 🟥 Hotspot: [description]
+      1. What COMMAND (🟦 imperative verb phrase) triggers each event?
+         e.g., "SubmitClaim" triggers "ClaimSubmitted"
+         EVERY event must have a command — if unsure, flag as hotspot.
+      2. WHO or WHAT issues each command?
+         🟨 person (name their role), system (name it), or scheduler (name it)
+      3. What POLICIES (🟪) fire automatically?
+         Format: WHEN [Event] THEN [Command] (add: only if [condition])
+      4. What READ MODELS (🟩) does an actor need before they can issue a command?
+         e.g., Actor needs to see [ReadModel] before issuing [Command]
+      5. Where could things go WRONG?
+         🟥 Hotspot: [description of risk or ambiguity]
       ```
 
 
-      ### Phase 4: Aggregate Debate (Sequential — disagreement is the goal)
+      ## Facilitator Synthesis
 
-      Draft a candidate aggregate list yourself based on Phase 1-3 output.
-      Then dispatch each expert to challenge it:
+      After all experts have responded, compile into eventstorming-process.md:
+
+      - **Command Registry**: Every command with its actor and produced event(s)
+      - **Actor Registry**: All actors and what they can trigger
+      - **Policy Registry**: All automatic reactions (WHEN/THEN)
+      - **Read Model Registry**: Data views actors need to decide
+      - **External Systems**: Third-party integrations and their commands/events
+      - **Updated Timeline**: Big Picture flows enriched with 🟦 + 🟨 + 🟪 + 🟩
+
+      Every event from Big Picture must appear in the Updated Timeline with its
+      producing command. Flag any that cannot be traced as 🟥 hotspots.
+
+      Fill in the Phase Review Checklist. Mark items needing human input.
+
+
+      ## Quality Signals for Process Modeling
+
+      - ZERO orphan events (every event has a command)
+      - ZERO orphan commands (every command produces an event)
+      - At least one policy chain (event → command → event → command)
+      - Read models identified where actors need data to make decisions
+      - External system boundaries are explicit
+    requires:
+      - review-big-picture
+
+  - id: review-process
+    generates: review-process.md
+    description: >
+      Human review gate after Process Modeling. Reviewer validates command
+      coverage and actor/policy correctness before Design Level begins.
+    template: review.md
+    instruction: >
+      Create a focused review checklist for the Process Modeling phase.
+
+      The human reviewer MUST approve this before Design Level starts.
+
+
+      Sections:
+
+
+      - **Command Coverage**: Does every domain event from Big Picture have a
+      producing command? List any events that are missing commands.
+
+      - **Actor Correctness**: Are the actors realistic? Do they match the
+      proposal's Key Actors list? Are any missing?
+
+      - **Policy Chains**: Are the automatic reactions (policies) correct?
+      Could any policy create unintended loops or cascades?
+
+      - **Read Model Completeness**: Are all the data views actors need
+      identified? Any missing views that would block a command?
+
+      - **External System Accuracy**: Are the external system integrations
+      correctly identified? Any integration risks?
+
+      - **Hotspot Review**: Are all hotspots from this phase well-described?
+      Any requiring immediate human resolution before proceeding?
+
+
+      Format each item as a checkbox: `- [ ] Item description`
+
+      For items needing clarification, add: `> Question: ...`
+    requires:
+      - eventstorming-process
+
+  - id: eventstorming-design-level
+    generates: eventstorming-design-level.md
+    description: >
+      Phase 3 of 3: Design Level EventStorming — establish aggregate boundaries,
+      bounded contexts, and context map from the Process Modeling output.
+      Experts debate aggregate splits/merges. Produces the domain model for specs.
+    template: eventstorming-design-level.md
+    instruction: >
+      Run **Phase 3: Design Level EventStorming** using the `runSubagent` tool.
+      This phase establishes the domain model that drives specs and design.
+
+      Read eventstorming-big-picture.md and eventstorming-process.md in full.
+
+
+      ## Round 1: Aggregate Debate (Sequential — disagreement is the goal)
+
+      Draft a candidate aggregate list yourself from the command/event registries.
+      Group commands and events that share consistency boundaries (data that must
+      be consistent within a single transaction).
+
+      Then dispatch each expert SEQUENTIALLY to challenge the draft:
 
       ```
       You are [Expert Name], [Role Title].
 
       The facilitator has proposed these aggregate boundaries:
-      [your draft aggregate list with their commands, events, and invariants]
+      [your draft aggregate list with commands, events, invariants per aggregate]
 
       TASK — challenge these boundaries from your domain perspective:
-      1. Which aggregates should be SPLIT? Explain why from your domain view.
-      2. Which should be MERGED? Explain why.
-      3. What INVARIANTS (business rules that must never be violated) does
+      1. Which aggregates should be SPLIT? Why, from your domain expertise?
+         (Too many commands, different lifecycles, different owners)
+      2. Which should be MERGED? Why?
+         (Always change together, no independent lifecycle)
+      3. What INVARIANTS (business rules that must NEVER be violated) does
          each aggregate enforce in YOUR domain?
-      4. Where do you DISAGREE with another expert's likely position?
+         Format: "If [condition] then [command] MUST NOT / MUST [result]"
+      4. Where do you DISAGREE with another expert?
          Be direct: "The [X] aggregate should NOT contain [Y] because..."
 
-      Do not try to reach consensus — state your strongest position.
+      Do NOT try to reach consensus — state your strongest position.
       ```
 
-      Record all disagreements verbatim in the transcript.
-      Facilitator resolves each by choosing a position and explaining why,
-      or marking it as 🟥 hotspot if human input is required.
+      Record disagreements verbatim. Facilitator resolves each by choosing
+      a position with reasoning, or marking as 🟥 hotspot for human input.
 
 
-      ### Phase 5: Bounded Contexts & Context Map (Sequential Per Expert)
+      ## Round 2: Bounded Contexts & Context Map (Sequential Per Expert)
 
-      Share the resolved aggregate list. Dispatch each expert:
+      Draft bounded context groupings from the resolved aggregates.
+      Then dispatch each expert:
 
       ```
       You are [Expert Name], [Role Title].
 
       Here are the proposed bounded contexts and their aggregates:
-      [context list]
+      [bounded context list with aggregates]
 
       TASK:
-      1. Does this grouping match how YOUR domain actually works in practice?
-      2. What events or data must flow BETWEEN contexts that you depend on?
-      3. Where would a misunderstanding between two contexts cause real bugs
+      1. Does this grouping match how YOUR domain actually works?
+         Would domain experts in your area recognize this boundary?
+      2. What EVENTS or DATA must flow BETWEEN contexts that you depend on?
+         Format: "[Context A] publishes [Event] consumed by [Context B]"
+      3. What relationship type fits each context boundary?
+         (Conformist, Anti-Corruption Layer, Open/Host Service, Shared Kernel)
+      4. Where would a misunderstanding between contexts cause real bugs
          or compliance failures in your area?
       ```
 
 
-      ### Phase 6: Facilitator Synthesis
+      ## Facilitator Synthesis
 
-      Compile all sub-agent outputs into eventstorming.md using the template.
+      Compile into eventstorming-design-level.md:
 
-      - **Session Transcript Summary**: Quote key sub-agent outputs verbatim
-        where they reveal important domain knowledge or disagreement. Note
-        which phase produced each insight.
+      - **Aggregates**: Root entities, value objects, commands, events, policies,
+        invariants, and which expert championed each
+      - **Bounded Contexts**: Aggregates, ubiquitous language, upstream/downstream
+      - **Context Map**: Relationships with explicit relationship types
+      - **Mermaid Diagrams**: Event flow diagram + context map diagram
+      - **Capability Mapping**: Aggregate → spec file mapping
 
-      - **Expert Attribution**: Every aggregate and key event must be tagged
-        with which sub-agent championed it. This preserves the reasoning chain.
+      Every aggregate MUST include:
+      - The commands it handles (from Process Modeling)
+      - The events it produces (from Big Picture)
+      - Explicit invariants (business rules)
+      - Which expert championed it
 
-      - All standard EventStorming outputs: timeline, aggregates, bounded
-        contexts, Mermaid diagrams, hotspots, capability mapping.
-
-
-      ## Visualization
-
-      Include Mermaid code blocks with EventStorming color conventions:
-
-      - **Event Flow**: `flowchart LR` with subgraphs per bounded context
-
-      - **Context Map**: `flowchart TD` showing upstream/downstream
-
-      Color mapping:
-      ```
-      style EventNode fill:#FF8C00,color:#fff     %% orange = domain event
-      style CommandNode fill:#4A90D9,color:#fff    %% blue = command
-      style PolicyNode fill:#9B59B6,color:#fff     %% lilac = policy
-      style ReadModel fill:#27AE60,color:#fff      %% green = read model
-      style ExternalSys fill:#E91E63,color:#fff    %% pink = external system
-      style Actor fill:#F1C40F,color:#000          %% yellow = actor
-      ```
+      Fill in the Phase Review Checklist. Mark items needing human input.
 
 
-      ## Quality Signals
+      ## Quality Signals for Design Level
 
-      A good session produces:
-      - At least 2-3 🟥 hotspots (no hotspots = experts aren't challenging
-        each other enough)
-      - At least one aggregate boundary that was DEBATED
-      - Events that surprised at least one expert
-      - Clear capability mapping to specs
-
-      A bad session produces:
-      - Perfectly clean model with no disagreements (too shallow)
-      - Events only from one domain perspective
-      - No cross-context interactions discovered
+      - At least one aggregate boundary was DEBATED (not just accepted)
+      - Every aggregate has explicit invariants
+      - Context map uses meaningful relationship types (not just arrows)
+      - Capability mapping covers all aggregates
+      - No "god aggregates" (aggregates with 10+ commands are a red flag)
     requires:
-      - proposal
+      - review-process
+
+  - id: review-design-level
+    generates: review-design-level.md
+    description: >
+      Human review gate after Design Level EventStorming. Reviewer validates
+      aggregate boundaries and bounded contexts before specs are written.
+    template: review.md
+    instruction: >
+      Create a focused review checklist for the Design Level EventStorming phase.
+
+      The human reviewer MUST approve this before Specs are written.
+
+
+      Sections:
+
+
+      - **Aggregate Boundaries**: Are the aggregate boundaries well-justified?
+      Do any aggregates seem too large (10+ commands) or too small (trivial)?
+
+      - **Invariant Completeness**: Does each aggregate have clear, testable
+      invariants? Any aggregates with no invariants (suspicious)?
+
+      - **Bounded Context Correctness**: Do the bounded contexts match the
+      real business domains? Would domain experts recognize the language?
+
+      - **Context Map Accuracy**: Are the context relationships realistic?
+      Any missing cross-context data flows?
+
+      - **Capability Mapping Gap**: Does the capability mapping cover all
+      aggregates? Any aggregates without a corresponding spec file planned?
+
+      - **Aggregate Debate Quality**: Were boundaries actually debated, or just
+      rubber-stamped? Any boundaries you disagree with?
+
+      - **Hotspot Resolution**: Are all hotspots resolved or marked for human
+      input? Any that block spec writing?
+
+
+      Format each item as a checkbox: `- [ ] Item description`
+
+      For items needing clarification, add: `> Question: ...`
+    requires:
+      - eventstorming-design-level
 
   - id: specs
     generates: specs/**/*.md
@@ -317,55 +530,105 @@ artifacts:
 
       Reference the EventStorming aggregates and events for traceability.
     requires:
-      - eventstorming
+      - review-design-level
 
   - id: design
-    generates: design.md
-    description: Technical design document with implementation details
-    template: design.md
+    generates: design.excalidraw
+    description: >
+      Technical design as an Excalidraw diagram — an annotated visual showing
+      bounded contexts, aggregates, their commands/events, and context map
+      relationships. Open in VS Code with the Excalidraw extension or at
+      excalidraw.com.
+    template: design.excalidraw
     instruction: >
-      Create the design document that explains HOW to implement the change.
+      Create the design artifact as an Excalidraw JSON file (design.excalidraw).
+
+      Excalidraw format is a JSON file with a `elements` array. Each element
+      is a shape (rectangle, text, arrow) with position, size, color, and text.
 
 
-      Use the EventStorming output to inform architecture:
+      ## Layout Strategy
 
-      - Bounded contexts → service/module boundaries
-
-      - Aggregates → domain model classes / consistency boundaries
-
-      - Domain events → event bus / message contracts
-
-      - Policies → event handlers / sagas / process managers
-
-      - External systems → integration adapters / anti-corruption layers
-
-      - Context map → inter-service communication patterns
+      Organize the canvas left-to-right with bounded contexts as large labeled
+      container rectangles. Inside each context, place aggregate rectangles.
+      Connect contexts with arrows labeled with the relationship type and the
+      events/data that flow.
 
 
-      Sections:
+      ## Color Conventions (match EventStorming sticky note colors)
 
-      - **Context**: Background, current state, constraints, stakeholders
-
-      - **Goals / Non-Goals**: What this design achieves and explicitly excludes
-
-      - **Domain Model**: Key aggregates, entities, value objects
-      (derived from EventStorming)
-
-      - **Decisions**: Key technical choices with rationale (why X over Y?).
-      Include alternatives considered for each decision.
-
-      - **Risks / Trade-offs**: Known limitations, things that could go wrong.
-      Format: [Risk] → Mitigation
-
-      - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
-
-      - **Open Questions**: Outstanding decisions or unknowns to resolve
+      - 🟧 Domain Event: `backgroundColor: "#FF8C00"` (orange)
+      - 🟦 Command: `backgroundColor: "#4A90D9"` (blue)
+      - 🟪 Policy: `backgroundColor: "#9B59B6"` (lilac)
+      - 🟩 Read Model: `backgroundColor: "#27AE60"` (green)
+      - 🩷 External System: `backgroundColor: "#E91E63"` (pink)
+      - 🟨 Actor: `backgroundColor: "#F1C40F"` (yellow)
+      - Bounded Context container: `backgroundColor: "#a5d8ff"`, `strokeStyle: "dashed"`
+      - Aggregate container: `backgroundColor: "#ffd8a8"`, `strokeWidth: 2`
 
 
-      Focus on architecture and approach, not line-by-line implementation.
+      ## Required Elements Per Aggregate
 
-      Reference the proposal for motivation, EventStorming for domain model,
-      and specs for requirements.
+      Each aggregate rectangle MUST contain (as text inside or attached):
+      - Aggregate name (bold, large)
+      - Key commands it handles (blue mini-boxes or text list)
+      - Key events it produces (orange mini-boxes or text list)
+      - Invariants (plain text below a separator line)
+
+
+      ## Required Elements Per Context
+
+      Each bounded context rectangle MUST contain:
+      - Context name (top-left, large)
+      - All aggregates for that context
+
+
+      ## Context Map Arrows
+
+      Draw arrows between contexts showing:
+      - Arrow label: relationship type (Conformist / ACL / OHS / Shared Kernel)
+      - Arrow direction: upstream → downstream
+      - Secondary label: event or data flowing across the boundary
+
+
+      ## JSON Structure
+
+      Start from the `design.excalidraw` template. Replace placeholder elements
+      with real bounded contexts and aggregates from eventstorming-design-level.md.
+
+      The file MUST be valid JSON that Excalidraw can open. Key element fields:
+      ```json
+      {
+        "id": "unique-string",
+        "type": "rectangle" | "text" | "arrow",
+        "x": number, "y": number,
+        "width": number, "height": number,
+        "strokeColor": "#hex",
+        "backgroundColor": "#hex",
+        "fillStyle": "solid" | "hachure" | "cross-hatch",
+        "strokeWidth": 1 | 2 | 4,
+        "strokeStyle": "solid" | "dashed" | "dotted",
+        "roughness": 0,
+        "opacity": 100,
+        "text": "string",      (for text elements)
+        "fontSize": number,    (for text elements)
+        "startBinding": {...}, (for arrows)
+        "endBinding": {...}    (for arrows)
+      }
+      ```
+
+      Suggested canvas size: 2000px wide × 1200px tall per bounded context row.
+      Use `x` spacing of 500px between contexts, 200px between aggregates within.
+
+
+      ## What to Include
+
+      Draw ALL bounded contexts and aggregates from eventstorming-design-level.md.
+      Annotate with the commands and events from eventstorming-process.md.
+      Show all context map relationships from the design level output.
+
+      Reference the proposal for motivation, EventStorming phases for domain
+      model, and specs for requirements.
     requires:
       - specs
 
@@ -374,29 +637,36 @@ artifacts:
     description: Pre-implementation review checklist
     template: review.md
     instruction: >
-      Create a review checklist validating the EventStorming → specs → design
-      pipeline.
+      Create a pre-implementation review checklist validating the full
+      EventStorming pipeline — from Big Picture through Design Level —
+      and verifying the design diagram and specs are ready for implementation.
 
 
       Sections:
 
+
+      - **EventStorming Pipeline**: Were all three EventStorming phases
+      completed with human review gates? Are all hotspots resolved?
+
       - **Domain Model Review**: Are all aggregates well-bounded? Are
-      invariants clear? Any missing events or commands?
+      invariants clear? Any missing events or commands from the Process Modeling?
 
-      - **Spec Coverage**: Does every aggregate/policy from EventStorming have
+      - **Excalidraw Design**: Does the design diagram (design.excalidraw)
+      accurately represent all bounded contexts and aggregates? Does it include
+      all context map relationships?
+
+      - **Spec Coverage**: Does every aggregate/policy from Design Level have
       corresponding spec requirements? Any gaps?
-
-      - **Design Alignment**: Does the design respect bounded context
-      boundaries? Are event contracts well-defined?
 
       - **Security**: Authentication, authorization, data protection
 
       - **Performance**: Scalability, latency, resource constraints
 
       - **Testing**: Are EventStorming scenarios testable? Integration test
-      strategy for event flows.
+      strategy for event flows and policies.
 
-      - **Hotspot Resolution**: Are all hotspots from EventStorming resolved?
+      - **Hotspot Resolution**: Are all hotspots from all three EventStorming
+      phases resolved?
 
 
       Format each item as a checkbox: `- [ ] Item description`

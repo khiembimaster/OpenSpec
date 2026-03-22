@@ -3,6 +3,7 @@ using Marten.Events.Projections;
 using ServiceDefaults;
 using Wolverine;
 using Wolverine.Http;
+using Wolverine.Http.FluentValidation;
 using Wolverine.Marten;
 using ChatApi.Consent;
 using ChatApi.Conversations;
@@ -82,7 +83,7 @@ else
 }
 
 // Map Wolverine HTTP endpoints
-app.MapWolverineEndpoints();
+app.MapWolverineEndpoints(opts => opts.UseFluentValidationProblemDetailMiddleware());
 
 // Map SignalR hub for chat streaming
 app.MapHub<ChatHub>("/hubs/chat");
